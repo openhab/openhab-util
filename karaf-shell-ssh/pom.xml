@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.openhab</groupId>
+    <artifactId>openhab-super-pom</artifactId>
+    <version>[1.0, 2.0)</version>
+  </parent>
+
+  <groupId>org.openhab.util</groupId>
+  <artifactId>org.apache.karaf.shell.ssh</artifactId>
+  <version>4.5.0.1</version>
+
+  <name>openHAB Util - Apache Karaf Shell SSH (patched)</name>
+  <description>Apache Karaf Shell SSH ${karaf.version} with a fix for console sessions that are not closed when the SSH
+    channel closes (https://github.com/apache/karaf/issues/3185). Remove once openHAB uses a Karaf release that contains
+    the fix.</description>
+  <url>https://github.com/openhab/openhab-util</url>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+
+  <scm>
+    <connection>scm:git:https://github.com/openhab/openhab-util.git</connection>
+    <developerConnection>scm:git:https://github.com/openhab/openhab-util.git</developerConnection>
+    <url>https://github.com/openhab/openhab-util</url>
+  </scm>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+    <karaf.version>4.5.0</karaf.version>
+    <jline.version>4.7.0</jline.version>
+    <sshd.version>2.20.1</sshd.version>
+    <!-- version of the patched bundle, must be a valid OSGi version above the original one -->
+    <bundle.version>${project.version}</bundle.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.apache.karaf.shell</groupId>
+      <artifactId>org.apache.karaf.shell.ssh</artifactId>
+      <version>${karaf.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.karaf.shell</groupId>
+      <artifactId>org.apache.karaf.shell.core</artifactId>
+      <version>${karaf.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.sshd</groupId>
+      <artifactId>sshd-osgi</artifactId>
+      <version>${sshd.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jline</groupId>
+      <artifactId>jline</artifactId>
+      <version>${jline.version}</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <!-- the original bundle without the patched classes, the patched sources are compiled on top -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <id>unpack-original</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>unpack</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.apache.karaf.shell</groupId>
+                  <artifactId>org.apache.karaf.shell.ssh</artifactId>
+                  <version>${karaf.version}</version>
+                  <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                  <excludes>org/apache/karaf/shell/ssh/ShellFactoryImpl*.class,META-INF/maven/**,META-INF/MANIFEST.MF</excludes>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.apache.karaf.shell</groupId>
+                  <artifactId>org.apache.karaf.shell.ssh</artifactId>
+                  <version>${karaf.version}</version>
+                  <outputDirectory>${project.build.directory}/original</outputDirectory>
+                  <includes>META-INF/MANIFEST.MF</includes>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <!-- keep the original manifest (exports, imports, services), only change the bundle version -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.2.0</version>
+        <executions>
+          <execution>
+            <id>bundle-version</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <copy file="${project.build.directory}/original/META-INF/MANIFEST.MF" tofile="${project.build.directory}/MANIFEST.MF" overwrite="true"/>
+                <replaceregexp file="${project.build.directory}/MANIFEST.MF" match="^Bundle-Version: .*$" replace="Bundle-Version: ${bundle.version}" byline="true"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.15.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <archive>
+            <manifestFile>${project.build.directory}/MANIFEST.MF</manifestFile>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>
